@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Anis CGPA Calculator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #e0f7ff;
+      color: #333;
+      padding: 20px;
+      margin: 0;
+    }
+    h1 {
+      text-align: center;
+      color: #0077b6;
+    }
+    button {
+      padding: 10px 20px;
+      background-color: #00b4d8;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      margin: 10px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #0077b6;
+    }
+    input, select {
+      padding: 8px;
+      margin: 5px;
+      border: 1px solid #aaa;
+      border-radius: 5px;
+    }
+    .semester {
+      border: 2px solid #90e0ef;
+      padding: 10px;
+      margin: 20px 0;
+      border-radius: 10px;
+      background: #ffffff;
+    }
+    #result {
+      font-size: 1.3em;
+      margin-top: 20px;
+      text-align: center;
+    }
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <h1>Anis CGPA Calculator</h1>
+  <div id="inputArea">
+    <label for="semesters">How many semesters do you want to calculate?</label>
+    <input type="number" id="semesters" min="1" max="20" />
+    <button onclick="createSemesters()">Next</button>
+  </div>
+
+  <form id="cgpaForm"></form>
+
+  <div id="result"></div>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <script>
+    const gradeMap = {
+      'O': 10,
+      'A+': 9,
+      'A': 8,
+      'B+': 7,
+      'B': 6,
+      'RA': 0
+    };
+
+    function createSemesters() {
+      const form = document.getElementById('cgpaForm');
+      form.innerHTML = '';
+      const semesters = parseInt(document.getElementById('semesters').value);
+      for (let i = 1; i <= semesters; i++) {
+        const semDiv = document.createElement('div');
+        semDiv.className = 'semester';
+        semDiv.id = `semester-${i}`;
+        semDiv.innerHTML = `
+          <h3>Semester ${i}</h3>
+          <label>Number of Subjects:</label>
+          <input type="number" id="subcount-${i}" min="1" max="20" />
+          <button type="button" onclick="createSubjects(${i})">Add Subjects</button>
+          <div id="subjects-${i}"></div>
+        `;
+        form.appendChild(semDiv);
+      }
+      const calcBtn = document.createElement('button');
+      calcBtn.textContent = "Calculate CGPA";
+      calcBtn.type = "button";
+      calcBtn.onclick = calculateCGPA;
+      form.appendChild(calcBtn);
+    }
+
+    function createSubjects(sem) {
+      const count = parseInt(document.getElementById(`subcount-${sem}`).value);
+      const container = document.getElementById(`subjects-${sem}`);
+      container.innerHTML = '';
+      for (let j = 1; j <= count; j++) {
+        container.innerHTML += `
+          <div>
+            <label>Subject ${j} Name:</label>
+            <input type="text" required placeholder="Name" />
+            <label>Credits:</label>
+            <input type="number" class="credits" data-sem="${sem}" min="1" />
+            <label>Grade:</label>
+            <select class="grades" data-sem="${sem}">
+              <option value="O">O</option>
+              <option value="A+">A+</option>
+              <option value="A">A</option>
+              <option value="B+">B+</option>
+              <option value="B">B</option>
+              <option value="RA">RA</option>
+            </select>
+          </div>`;
+      }
+    }
+
+    function calculateCGPA() {
+      const sems = parseInt(document.getElementById('semesters').value);
+      let totalCG = 0;
+      let totalCredits = 0;
+      let resultText = '';
+      for (let i = 1; i <= sems; i++) {
+        const credits = document.querySelectorAll(`.credits[data-sem='${i}']`);
+        const grades = document.querySelectorAll(`.grades[data-sem='${i}']`);
+        let semTotal = 0;
+        let semCredits = 0;
+        credits.forEach((creditInput, index) => {
+          const credit = parseFloat(creditInput.value);
+          const grade = gradeMap[grades[index].value];
+          semTotal += credit * grade;
+          semCredits += credit;
+        });
+        const gpa = semCredits > 0 ? (semTotal / semCredits).toFixed(2) : 0;
+        totalCG += semTotal;
+        totalCredits += semCredits;
+        resultText += `<p><strong>Semester ${i} GPA:</strong> ${gpa}</p>`;
+      }
+      const cgpa = totalCredits > 0 ? (totalCG / totalCredits).toFixed(2) : 0;
+      resultText += `<h2>Your Overall CGPA: ${cgpa}</h2>`;
+
+      if (cgpa >= 9) {
+        resultText += `<p>🌟 Excellent! You’re a star! 🌟</p>`;
+        startConfetti();
+      } else if (cgpa >= 7) {
+        resultText += `<p>😊 Keep going! You’re doing great! 😊</p>`;
+        startConfetti();
+      } else {
+        resultText += `<p>😌 Don’t worry! You’ve got this next time! 😌</p>`;
+      }
+
+      document.getElementById('result').innerHTML = resultText;
+    }
+
+    // Confetti animation (simple)
+    const canvas = document.getElementById('confettiCanvas');
+    const ctx = canvas.getContext('2d');
+    let confetti = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function createConfettiPiece() {
+      return {
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        r: Math.random() * 6 + 4,
+        d: Math.random() * 20 + 10,
+        color: `hsl(${Math.random() * 360}, 100%, 70%)`,
+        tilt: Math.random() * 10 - 10
+      };
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confetti.forEach(c => {
+        ctx.beginPath();
+        ctx.lineWidth = c.r;
+        ctx.strokeStyle = c.color;
+        ctx.moveTo(c.x + c.tilt + c.r / 2, c.y);
+        ctx.lineTo(c.x + c.tilt, c.y + c.d);
+        ctx.stroke();
+      });
+      updateConfetti();
+    }
+
+    function updateConfetti() {
+      confetti.forEach(c => {
+        c.y += Math.cos(c.d) + 3;
+        c.x += Math.sin(c.d);
+        if (c.y > canvas.height) {
+          Object.assign(c, createConfettiPiece());
+          c.y = 0;
+        }
+      });
+    }
+
+    function startConfetti() {
+      resizeCanvas();
+      confetti = Array.from({ length: 150 }, createConfettiPiece);
+      const interval = setInterval(drawConfetti, 20);
+      setTimeout(() => {
+        clearInterval(interval);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }, 6000);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+  </script>
+</body>
+</html>
